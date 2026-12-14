@@ -18,3 +18,5 @@ This directory is review material, not part of the upstream pull request.
 
 The docs site does not render Mermaid in MDX. The official page carries the text version; the
 diagrams can be added as SVG if maintainers want them.
+
+Independent editorial revisions are committed on the review branch. For upstream, apply only the final MDX diff to a clean branch based on current upstream dev; the original upstream-only commit is no longer the final article. Build and final review are pending.
