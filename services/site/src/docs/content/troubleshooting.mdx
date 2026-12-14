@@ -277,62 +277,30 @@ crash output, including the `bun.report` link.
 
 ## Session recovery stopped after repeated restarts
 
-If a session ends with:
+If you see this message:
 
 > Execution was interrupted repeatedly and will not be resumed automatically.
 
-OpenCode tried to continue the same turn after the background server restarted, reached its recovery limit, and stopped. This is a safety limit, not a separate crash.
+OpenCode has stopped automatically recovering an interrupted turn. This limit prevents endless recovery loops; the message does not explain why the server restarted.
 
-### Why OpenCode stops resuming
+In OpenCode 2.5.0 and 2.5.1, the default limit is **10 recovery attempts per turn**, not per session. An attempt is counted before recovery runs, so it does not necessarily mean that execution successfully resumed. On the next recovery attempt, OpenCode ends the interrupted turn instead of resuming it again.
 
-When the server restarts during a turn, OpenCode resumes that turn and adds a notice to the conversation: "The server restarted while you were working. Continue from where you left off without repeating completed work."
+### Diagnose the interruption
 
-Each resume of the same turn counts. The default budget is **10 attempts**. On the next interruption, the turn ends with the message above instead of resuming again. The budget is per turn, not per session: a turn that completes starts the next one with a fresh budget.
+Check the [background service](#check-the-background-service) and [logs](#read-logs) for repeated server starts. Restart notices in the conversation can also help identify repeated interruptions.
 
-<Callout type="note">
-  This limit and the message are verified in OpenCode 2.5.0 and 2.5.1. Older versions may behave differently.
-</Callout>
-
-### Is it a hang or an exhausted recovery?
-
-| What you see | Likely state |
-| --- | --- |
-| The session stays busy and the server does not answer requests | A hang or an overloaded server |
-| The turn ends with "interrupted repeatedly" | Recovery budget exhausted |
-| `opencode service status` prints `stopped`, but a process is running | The server is alive but not passing its health check |
-
-`service status` reports whether a healthy service answers, not whether a process exists. A stopped status alone does not prove that recovery was exhausted.
-
-### Check for repeated server restarts
-
-Repeated restarts are the common cause. The session shows several restart notices, and the log shows several server starts close together:
-
-```bash
-tail -f ~/.local/share/opencode/log/opencode.log
-```
-
-On Windows the log is in the same place. Look for repeated `cli starting` lines with `serve --service`, and for restart notices in the session. A server that restarts about every two minutes can exhaust the budget in a few minutes.
-
-### What happens to your work
-
-- The conversation history and completed steps are kept.
-- The interrupted turn is not continued automatically.
-- Recovery is at-least-once. A command or external action that was running when the server stopped may have taken effect. Check its result before running it again.
+A busy session or an unresponsive server alone does not mean that the recovery limit has been reached. Likewise, `opencode service status` reporting `stopped` does not establish that a running process is the managed service or that recovery has been exhausted.
 
 ### Continue safely
 
-1. Stabilize the server first. Do not keep restarting it while it is unstable; find the cause (update, plugin, configuration, resources) or wait for it to settle.
-2. Check the last completed step and whether it changed files or sent anything externally.
-3. Send a new message in the same session, for example: "Continue from where you left off. The last completed step was ...".
-4. Or start a new session and point it at the old one if you want a clean context.
-5. Verify the result before continuing further.
+1. Resolve the server instability before continuing. Avoid repeated restarts without investigating the cause.
+2. Review the saved conversation and verify the results of interrupted operations. A command, file change, or external request may have taken effect even if its result was not recorded.
+3. Send a new message in the same session, for example: "Continue from the last verified step. Check whether interrupted operations already took effect before repeating them."
+4. If you prefer a new session, provide the relevant task context and verified results explicitly.
 
-### What not to do
+Previously saved conversation data is not deleted by the recovery limit. Restarting OpenCode alone does not automatically resume the ended turn.
 
-- Do not force-restart the session while the server is still restarting.
-- Do not delete session data or edit the database.
-- Do not expect automatic recovery after the message; the turn is finished.
-- Do not repeat a command that may already have run without checking its effect.
+If the server continues restarting, [report an issue](#report-an-issue) with relevant, sanitized logs.
 
 ## Report an issue
 
